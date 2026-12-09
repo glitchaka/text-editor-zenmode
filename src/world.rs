@@ -494,6 +494,22 @@ impl ProjectWorkspace {
     }
 
     pub fn record_fields(&self, section: WorldSection, index: usize) -> Vec<WorldRow> {
+        if section == WorldSection::Manuscript {
+            return self
+                .array(section)
+                .get(index)
+                .map(|row| {
+                    ["pov", "location", "timeline", "tags", "summary"]
+                        .iter()
+                        .map(|&key| WorldRow {
+                            label: key.to_owned(),
+                            detail: row.get(key).map(scalar_text).unwrap_or_default(),
+                            path: None,
+                        })
+                        .collect()
+                })
+                .unwrap_or_default();
+        }
         if section.is_record_list() {
             return self
                 .array(section)
@@ -516,7 +532,12 @@ impl ProjectWorkspace {
         key: &str,
         raw: &str,
     ) -> Result<bool> {
-        let target = if section.is_record_list() {
+        let target = if section == WorldSection::Manuscript {
+            if !matches!(key, "pov" | "location" | "timeline" | "tags" | "summary") {
+                return Ok(false);
+            }
+            self.array_mut(section).get_mut(index)
+        } else if section.is_record_list() {
             self.array_mut(section).get_mut(index)
         } else {
             match section {
@@ -529,10 +550,13 @@ impl ProjectWorkspace {
         let Some(object) = target.and_then(Value::as_object_mut) else {
             return Ok(false);
         };
-        let existing = object
-            .get(key)
-            .cloned()
-            .unwrap_or(Value::String(String::new()));
+        let existing = object.get(key).cloned().unwrap_or_else(|| {
+            if key == "tags" {
+                json!([])
+            } else {
+                Value::String(String::new())
+            }
+        });
         let value = parse_like(&existing, raw);
         object.insert(key.to_owned(), value);
         if section == WorldSection::Scenes {
@@ -813,7 +837,7 @@ impl ProjectWorkspace {
                 json!({
                     "id": id, "title": title, "path": path.to_string_lossy(), "chapter": null,
                     "pov": "", "location": "", "timeline": "", "narrative_layer": "",
-                    "status": "draft", "summary": "", "words": 0, "updated": unix_seconds(), "order": order
+                    "tags": [], "status": "draft", "summary": "", "words": 0, "updated": unix_seconds(), "order": order
                 })
             }
             WorldSection::Characters => json!({
@@ -1090,6 +1114,16 @@ impl ProjectWorkspace {
     }
 
     fn sync_manuscript(&mut self, documents: &Path) -> Result<()> {
+        // The manuscript index is regenerated from native documents; keep literary
+        // fields keyed by document identity rather than chapter number or path.
+        let previous: std::collections::HashMap<String, Value> = self
+            .array(WorldSection::Manuscript)
+            .iter()
+            .filter_map(|row| {
+                let id = row.get("id")?.as_str()?;
+                Some((id.to_owned(), row.clone()))
+            })
+            .collect();
         let mut manuscript = Vec::new();
         let read_dir = fs::read_dir(documents)
             .with_context(|| format!("No se pudo leer {}", documents.display()))?;
@@ -1111,7 +1145,13 @@ impl ProjectWorkspace {
                         .map(|text| text.split_whitespace().count())
                         .unwrap_or(0)
                 });
+            let old = previous.get(&metadata.id);
             manuscript.push(json!({
+                "pov": old.and_then(|row| row.get("pov")).cloned().unwrap_or(json!("")),
+                "location": old.and_then(|row| row.get("location")).cloned().unwrap_or(json!("")),
+                "timeline": old.and_then(|row| row.get("timeline")).cloned().unwrap_or(json!("")),
+                "tags": old.and_then(|row| row.get("tags")).cloned().unwrap_or(json!([])),
+                "summary": old.and_then(|row| row.get("summary")).cloned().unwrap_or(json!("")),
                 "id": metadata.id,
                 "title": metadata.title,
                 "path": path.to_string_lossy(),
@@ -1167,6 +1207,11 @@ impl ProjectWorkspace {
                 continue;
             }
             sections.entry(section.key()).or_insert_with(|| json!([]));
+        }
+        if let Some(scenes) = sections.get_mut("scenes").and_then(Value::as_array_mut) {
+            for scene in scenes.iter_mut().filter_map(Value::as_object_mut) {
+                scene.entry("tags").or_insert_with(|| json!([]));
+            }
         }
     }
 

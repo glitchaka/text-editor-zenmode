@@ -110,6 +110,7 @@ F11/Zen maximiza la ventana dentro del área de trabajo de Windows en vez de usa
 | `F2` | acciones de corrección/formato/página |
 | `F4` | Pomodoro |
 | `F6` | navegador transitorio del manuscrito/proyecto; `Esc` vuelve al editor |
+| `F` en Manuscrito/Escenas | abrir ficha literaria (POV, lugar, tiempo, etiquetas y resumen); Enter abre el texto |
 | `S` en Manuscrito/Escenas | cambiar estado `Borrador → Revisión → Final` |
 | `F11` | maximizar/restaurar Zenmode |
 

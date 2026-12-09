@@ -2915,6 +2915,19 @@ impl TerminalModel {
                 {
                     self.launcher.workspace_scene_compact = !self.launcher.workspace_scene_compact;
                 }
+                KeyCode::Char('f') | KeyCode::Char('F')
+                    if self.launcher.workspace_detail
+                        && matches!(section, WorldSection::Manuscript | WorldSection::Scenes) =>
+                {
+                    if let Ok(workspace) =
+                        world::ProjectWorkspace::load_or_create(&self.library.documents, &project)
+                        && self.launcher.workspace_row < workspace.rows(section).len()
+                    {
+                        self.launcher.workspace_record_open = true;
+                        self.launcher.workspace_edit_index = Some(self.launcher.workspace_row);
+                        self.launcher.workspace_field = 0;
+                    }
+                }
                 KeyCode::Char('s') | KeyCode::Char('S')
                     if self.launcher.workspace_detail
                         && matches!(section, WorldSection::Manuscript | WorldSection::Scenes) =>
@@ -3793,7 +3806,8 @@ impl TerminalModel {
                                 "38;5;244",
                             ),
                         );
-                        for (index, row) in fields.iter().enumerate().take(14) {
+                        let start = self.launcher.workspace_field.saturating_sub(13);
+                        for (index, row) in fields.iter().enumerate().skip(start).take(14) {
                             let marker = if index == self.launcher.workspace_field {
                                 "▶"
                             } else {
@@ -3963,7 +3977,7 @@ impl TerminalModel {
                                 ""
                             };
                             let writing_status = if section == WorldSection::Scenes {
-                                " · S estado"
+                                " · F ficha · S estado"
                             } else {
                                 ""
                             };
@@ -3981,7 +3995,8 @@ impl TerminalModel {
                                 &mut out,
                                 &framed_left(
                                     &format!(
-                                        "N nuevo · Enter ficha · R renombrar · D eliminar · Ctrl+↑↓ mover{extra}{visual}{review}{open}{writing_status}{compact}{import} · P PDF · Esc volver"
+                                        "N nuevo · Enter {} · R renombrar · D eliminar · Ctrl+↑↓ mover{extra}{visual}{review}{open}{writing_status}{compact}{import} · P PDF · Esc volver",
+                                        if section == WorldSection::Scenes { "abrir" } else { "ficha" }
                                     ),
                                     inner_width,
                                     "38;5;244",
@@ -3991,7 +4006,7 @@ impl TerminalModel {
                             push_line(
                                 &mut out,
                                 &framed_left(
-                                    "N capítulo · I importar TXT/MD/DOCX · S estado · Enter abrir · D eliminar · Ctrl+↑↓ reordenar · P PDF · Esc",
+                                    "N capítulo · I importar TXT/MD/DOCX · F ficha · S estado · Enter abrir · D eliminar · Ctrl+↑↓ reordenar · P PDF · Esc",
                                     inner_width,
                                     "38;5;244",
                                 ),
