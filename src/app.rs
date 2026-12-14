@@ -2922,10 +2922,7 @@ impl TerminalModel {
                     if let Ok(mut workspace) =
                         world::ProjectWorkspace::load_or_create(&self.library.documents, &project)
                     {
-                        match workspace.cycle_writing_status(
-                            section,
-                            self.launcher.workspace_row,
-                        ) {
+                        match workspace.cycle_writing_status(section, self.launcher.workspace_row) {
                             Ok(Some(status)) => {
                                 self.launcher.message = Some(format!(
                                     "Estado: {}",
