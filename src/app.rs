@@ -1510,8 +1510,31 @@ impl TerminalModel {
         }
         if self.editor.is_some() {
             self.editor_key(key);
+        } else if key.modifiers.contains(KeyModifiers::CONTROL)
+            && key.modifiers.contains(KeyModifiers::SHIFT)
+            && matches!(key.code, KeyCode::Char('t') | KeyCode::Char('T'))
+        {
+            self.reopen_closed_tab();
+            if self.editor.is_none() {
+                self.render_launcher();
+            }
         } else {
             self.launcher_key(key);
+        }
+    }
+
+    fn reopen_closed_tab(&mut self) {
+        let Some(path) = self.closed_tabs.last().cloned() else {
+            return;
+        };
+        match self.open_in_tab(path) {
+            Ok(()) => {
+                self.closed_tabs.pop();
+            }
+            Err(error) => {
+                self.launcher.message = Some(format!("No se pudo reabrir pestaña: {error}"));
+                self.dirty = true;
+            }
         }
     }
 
@@ -1616,9 +1639,7 @@ impl TerminalModel {
             && key.modifiers.contains(KeyModifiers::SHIFT)
             && matches!(key.code, KeyCode::Char('t') | KeyCode::Char('T'))
         {
-            if let Some(path) = self.closed_tabs.pop() {
-                let _ = self.open_in_tab(path);
-            }
+            self.reopen_closed_tab();
             return;
         }
         if key.modifiers.contains(KeyModifiers::CONTROL)
